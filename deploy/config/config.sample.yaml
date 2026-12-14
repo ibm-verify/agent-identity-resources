@@ -1,0 +1,46 @@
+version: "1.0"
+
+activation_code: "$IAI_ACTIVATION_CODE"
+
+logging:
+  level: info
+
+advanced:
+  tuning:
+    # How long resources such as providers and clients are cached, in seconds.
+    cache_ttl_secs: 120
+
+# Every IAI API except /oauth2/* and GET /healthcheck needs a bearer token
+# from a trusted provider. See "API security" in the Secure deployment topics.
+api_security:
+  enabled: true
+  type: oauth
+  oauth:
+    discovery_uri: "$IDP_DISCOVERY_URL"
+    client_id: "$IDP_CLIENT_ID"
+    client_secret: "$IDP_CLIENT_SECRET"
+
+base_url: "https://iai.example.com"
+
+server:
+  ssl:
+    key: "@/var/iai/certs/tls.key"
+    certificate: "@/var/iai/certs/tls.crt"
+
+database:
+  name: postgres
+  type: postgres
+  database_name: iai
+  hosts:
+    - hostname: "$DB_HOST"
+      hostport: "$DB_PORT"
+  credential:
+    username: "$DB_USER"
+    password: "$DB_PASSWORD"
+  ssl:
+    certificate:
+      - "@/var/iai/certs/postgres-ca.crt"
+    disable_hostname_verification: false
+  conn_settings:
+    max_pool_size: 20
+    connect_timeout: 10s

@@ -14,15 +14,15 @@ logging:
 base_url: "<IAI_BASE_URL>"
 
 # Exactly one `type` is allowed:
-#   oauth - tokens are validated against the issuers listed under `oauth`
-#           (discovery, then JWKS or introspection). Supported.
-#   jwt   - local JWT validation. 
+#   oauth - tokens are validated against the provider configured under `oauth`
+#           (discovery, then JWKS or introspection).
+#   jwt   - local JWT validation.
 #
-# 
 #   1. Update IDP_DISCOVERY_URI (your provider's discovery URL, for example
 #      https://<tenant>.verify.ibm.com/oauth2/.well-known/openid-configuration)
 #   2. Update IDP_CLIENT_ID and IDP_CLIENT_SECRET
-# Secrets must be a reference ($ENV, @file secrets, or B64:). A literal value stops
+# Secrets must be a reference ($ENV, @file secrets, or B64:). A literal value
+# stops the server at startup.
 api_security:
   enabled: "true"
   
@@ -36,7 +36,7 @@ server:
   ssl:
     key: "ks:server/server.key"
     certificate: "ks:server/server.crt"
-    require_mtls : false
+    require_mtls: false
 
 database:
   name: postgres
@@ -44,7 +44,7 @@ database:
   database_name: iai
   hosts:
     - hostname: postgres
-      hostport: 5432
+      hostport: "5432"
   # Optional single read-only replica. Runtime reads may use it; writes and
   # management (control) reads always use the primary. The replica shares the
   # credential, ssl and conn_settings below.
@@ -86,18 +86,21 @@ keystore:
         content: |
           -----BEGIN CERTIFICATE-----
           -----END CERTIFICATE-----
-      - label: postgres.crt          
+      - label: postgres.crt
+        content: |
           -----BEGIN CERTIFICATE-----
           -----END CERTIFICATE-----
 
 advanced:
-  # How long resources like provider and client are cached, in seconds.
-  # A negative value means no cache (testing/development only).
-  # 0 means entries are only evicted based on LFU.
-  # If not specified, the default is 120 seconds.
-  cache_ttl_secs: 120
-  # JavaScript execution engine (v8) tuning
-  javascript:
-    timeout: 5000
-    max_load: 8
-    max_ctx_in_isolate: 50
+  tuning:
+    # How long resources like provider and client are cached, in seconds.
+    # A negative value means no cache (testing/development only).
+    # 0 means entries are only evicted based on LFU.
+    # If not specified, the default is 120 seconds.
+    cache_ttl_secs: 120
+
+# JavaScript execution engine (v8) tuning
+javascript:
+  timeout: 5000
+  max_load: 8
+  max_ctx_in_isolate: 50

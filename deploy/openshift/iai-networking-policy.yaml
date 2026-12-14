@@ -1,0 +1,20 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: iai-ingress
+  namespace: iai
+spec:
+  podSelector:
+    matchLabels:
+      app: iai
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        # Matches the namespace of the default OpenShift router.
+        - namespaceSelector:
+            matchLabels:
+              policy-group.network.openshift.io/ingress: ""
+      ports:
+        - protocol: TCP
+          port: 8436

@@ -1,0 +1,137 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: iai
+  namespace: iai
+  labels:
+    app: iai
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: iai
+  template:
+    metadata:
+      labels:
+        app: iai
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        runAsGroup: 1001
+        fsGroup: 1001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: iai
+          image: icr.io/ibm-verify/ibm-agent-identity:1.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: https
+              containerPort: 8436
+            - name: internal-https
+              containerPort: 8437
+          env:
+            - name: COMPONENT
+              value: all
+            - name: CONFIG_SOURCE
+              value: /var/iai/config/config.yaml
+            - name: IAI_ACTIVATION_CODE
+              valueFrom:
+                secretKeyRef:
+                  name: iai-activation
+                  key: IAI_ACTIVATION_CODE
+            - name: DB_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: iai-db-credentials
+                  key: DB_HOST
+            - name: DB_PORT
+              valueFrom:
+                secretKeyRef:
+                  name: iai-db-credentials
+                  key: DB_PORT
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: iai-db-credentials
+                  key: DB_USER
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: iai-db-credentials
+                  key: DB_PASSWORD
+            - name: IDP_DISCOVERY_URL
+              valueFrom:
+                secretKeyRef:
+                  name: iai-idp-credentials
+                  key: IDP_DISCOVERY_URL
+            - name: IDP_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: iai-idp-credentials
+                  key: IDP_CLIENT_ID
+            - name: IDP_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: iai-idp-credentials
+                  key: IDP_CLIENT_SECRET
+          volumeMounts:
+            - name: config
+              mountPath: /var/iai/config
+              readOnly: true
+            - name: certs
+              mountPath: /var/iai/certs
+              readOnly: true
+            - name: ais-config
+              mountPath: /var/ais/config
+            - name: ais-root
+              mountPath: /var/ais/root
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: internal-https
+              scheme: HTTPS
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /live
+              port: internal-https
+              scheme: HTTPS
+            initialDelaySeconds: 30
+            periodSeconds: 30
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 250m
+              memory: 256Mi
+            limits:
+              cpu: 1000m
+              memory: 512Mi
+          securityContext:
+            capabilities:
+              drop:
+                - ALL
+            runAsNonRoot: true
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            seccompProfile:
+              type: RuntimeDefault
+      volumes:
+        - name: config
+          configMap:
+            name: iai-config
+        - name: certs
+          secret:
+            secretName: iai-tls
+            defaultMode: 0440
+        - name: ais-config
+          emptyDir:
+            medium: Memory
+            sizeLimit: 20Mi
+        - name: ais-root
+          emptyDir:
+            medium: Memory
+            sizeLimit: 20Mi
