@@ -1,3 +1,5 @@
-These are resources for IBM Agent Identity.
+# IBM Agent Identity References
+
+These are references for IBM Agent Identity.
 
 * [Control Plane API Reference](api/control.html)
