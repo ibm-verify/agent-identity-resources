@@ -44,3 +44,7 @@ database:
   conn_settings:
     max_pool_size: 20
     connect_timeout: 10s
+
+telemetry:
+  enabled: false
+  providers: noop            # otlp, prometheus, noop (comma-separated)

@@ -52,6 +52,26 @@ COMMENT ON COLUMN nhi.metered_usage.metered_entity_type IS
 COMMENT ON COLUMN nhi.metered_usage.metered_entity_id IS
     'The entity that is metered.';
 
+-- Periodic background jobs that must run on one instance at a time. A job takes
+-- a row lock on its row (SELECT ... FOR UPDATE SKIP LOCKED) while it runs, and
+-- does not run again until its interval has passed since last_run. The table is
+-- generic: state that is specific to a job is kept in the metadata JSON.
+CREATE TABLE IF NOT EXISTS nhi.jobs (
+    job_name  TEXT        NOT NULL,
+    last_run  TIMESTAMPTZ NOT NULL DEFAULT TIMESTAMPTZ 'epoch',
+    metadata  JSONB       NOT NULL DEFAULT '{}'::jsonb,
+
+    CONSTRAINT pk_jobs PRIMARY KEY (job_name)
+);
+
+COMMENT ON TABLE nhi.jobs IS
+    'Background jobs that run on one instance at a time. One row per job.';
+COMMENT ON COLUMN nhi.jobs.last_run IS
+    'When the job last ran successfully. The job does not run again before its interval has passed.';
+COMMENT ON COLUMN nhi.jobs.metadata IS
+    'State that is specific to the job, as JSON. The ILMT job keeps the month it reported on and the unique users and agents already reported for it.';
+
+
 -- ============================================================
 -- Source: containers/ais/postgres/ddl/oauth-runtime.sql
 -- ============================================================
@@ -380,49 +400,6 @@ CREATE TABLE IF NOT EXISTS nhi.oauth20_custom_token_type (
 CREATE INDEX IF NOT EXISTS idx_oauth20_custom_token_type_type ON nhi.oauth20_custom_token_type (partition_id, tenant_id, token_type);
 
 CREATE TABLE IF NOT EXISTS nhi.oauth20_custom_token_type_part_1 PARTITION OF nhi.oauth20_custom_token_type FOR VALUES IN (1);
--- ============================================================
--- Source: containers/ais/postgres/ddl/registry_config.sql
--- ============================================================
-/*
- * IBM Confidential
- * PID 5725-V89 5725-V90 5737-F02
- *
- * Copyright IBM Corp. 2026
- */
-
--- Agent Registry component configuration (/v1.0/config/registry).
--- One JSON document per (tenant, realm). Only partition_id 1 is used for now.
-
-CREATE SCHEMA IF NOT EXISTS nhi;
-
-CREATE TABLE IF NOT EXISTS nhi.registry_config (
-    partition_id   INTEGER      NOT NULL,
-    tenant_id      UUID         NOT NULL,
-    realm_id       TEXT         NOT NULL DEFAULT 'default',
-    config_data    JSONB        NOT NULL,
-    created_at     TIMESTAMPTZ  NOT NULL DEFAULT now(),
-    updated_at     TIMESTAMPTZ  NOT NULL DEFAULT now(),
-    CONSTRAINT pk_registry_config PRIMARY KEY (partition_id, tenant_id, realm_id)
-) PARTITION BY LIST (partition_id);
-
-CREATE TABLE IF NOT EXISTS nhi.registry_config_1
-    PARTITION OF nhi.registry_config FOR VALUES IN (1) WITH (fillfactor = 90);
-
-COMMENT ON TABLE  nhi.registry_config IS
-    'Agent Registry configuration document, one per tenant and realm.';
-COMMENT ON COLUMN nhi.registry_config.partition_id IS
-    'Partition discriminator. Currently always 1.';
-COMMENT ON COLUMN nhi.registry_config.tenant_id IS
-    'UUID of the owning tenant.';
-COMMENT ON COLUMN nhi.registry_config.realm_id IS
-    'Realm the configuration applies to. Only "default" is used for now.';
-COMMENT ON COLUMN nhi.registry_config.config_data IS
-    'Registry configuration document. Each top-level key is an independent section (e.g. ownerValidation).';
-COMMENT ON COLUMN nhi.registry_config.created_at IS
-    'Timestamp when the configuration was first stored.';
-COMMENT ON COLUMN nhi.registry_config.updated_at IS
-    'Timestamp when the configuration was last modified.';
-
 -- ============================================================
 -- Source: containers/ais/postgres/ddl/registry-0.sql
 -- ============================================================
@@ -987,6 +964,49 @@ COMMENT ON COLUMN nhi.agent_pending.expiration_date IS 'Carried forward to agent
 COMMENT ON COLUMN nhi.agent_pending.created_by IS 'User ID or client ID who created the agent - maps to SCIM meta.createdBy';
 COMMENT ON COLUMN nhi.agent_pending.created_at IS 'Timestamp when the pending agent was created - maps to SCIM meta.created';
 COMMENT ON COLUMN nhi.agent_pending.version IS 'ETag version for optimistic concurrency control - maps to SCIM meta.version';
+-- ============================================================
+-- Source: containers/ais/postgres/ddl/registry_config.sql
+-- ============================================================
+/*
+ * IBM Confidential
+ * PID 5725-V89 5725-V90 5737-F02
+ *
+ * Copyright IBM Corp. 2026
+ */
+
+-- Agent Registry component configuration (/v1.0/config/registry).
+-- One JSON document per (tenant, realm). Only partition_id 1 is used for now.
+
+CREATE SCHEMA IF NOT EXISTS nhi;
+
+CREATE TABLE IF NOT EXISTS nhi.registry_config (
+    partition_id   INTEGER      NOT NULL,
+    tenant_id      UUID         NOT NULL,
+    realm_id       TEXT         NOT NULL DEFAULT 'default',
+    config_data    JSONB        NOT NULL,
+    created_at     TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    updated_at     TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    CONSTRAINT pk_registry_config PRIMARY KEY (partition_id, tenant_id, realm_id)
+) PARTITION BY LIST (partition_id);
+
+CREATE TABLE IF NOT EXISTS nhi.registry_config_1
+    PARTITION OF nhi.registry_config FOR VALUES IN (1) WITH (fillfactor = 90);
+
+COMMENT ON TABLE  nhi.registry_config IS
+    'Agent Registry configuration document, one per tenant and realm.';
+COMMENT ON COLUMN nhi.registry_config.partition_id IS
+    'Partition discriminator. Currently always 1.';
+COMMENT ON COLUMN nhi.registry_config.tenant_id IS
+    'UUID of the owning tenant.';
+COMMENT ON COLUMN nhi.registry_config.realm_id IS
+    'Realm the configuration applies to. Only "default" is used for now.';
+COMMENT ON COLUMN nhi.registry_config.config_data IS
+    'Registry configuration document. Each top-level key is an independent section (e.g. ownerValidation).';
+COMMENT ON COLUMN nhi.registry_config.created_at IS
+    'Timestamp when the configuration was first stored.';
+COMMENT ON COLUMN nhi.registry_config.updated_at IS
+    'Timestamp when the configuration was last modified.';
+
 -- ============================================================
 -- Source: containers/ais/postgres/ddl/server_connections.sql
 -- ============================================================

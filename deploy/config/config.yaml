@@ -104,3 +104,9 @@ javascript:
   timeout: 5000
   max_load: 8
   max_ctx_in_isolate: 50
+
+# Telemetry (optional). Sends metrics to OpenTelemetry (OTLP) or Prometheus.
+# Telemetry is off by default.
+telemetry:
+  enabled: false
+  providers: noop            # otlp, prometheus, noop (comma-separated)
