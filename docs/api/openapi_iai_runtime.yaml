@@ -1,0 +1,1291 @@
+openapi: 3.0.0
+info:
+  title: IBM Agent Identity API
+  version: 1.0.0
+  description: 'Consolidated API for IBM Agent Identity runtime endpoints.'
+servers:
+- url: https://{host}:{port}
+  variables:
+    host:
+      default: localhost
+      description: Hostname or IP address of the Agent Identity service
+    port:
+      default: '8436'
+      description: HTTPS port of the Agent Identity service
+security:
+- BasicAuth: []
+tags:
+- name: OAuth2
+  description: OAuth 2.0 runtime endpoints
+paths:
+  /oauth2/.well-known/openid-configuration:
+    get:
+      summary: Get provider's metadata.
+      description: Use this API to get the OAuth2 provider's metadata.
+      x-publicAPI: "true"
+      x-category: OAuth Server
+      tags:
+        - OAuth2
+      responses:
+        "200":
+          description: The metadata was returned.
+          headers:
+            Content-Type:
+              schema:
+                type: string
+                example: application/json
+            X-Correlation-Id:
+              schema:
+                type: string
+                example: CORR_ID-c3d726fc-bc90-4b4b-ad19-a3f8a8c935df
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MetadataResponse"
+        "404":
+          description: The resource was not found.
+          headers:
+            Content-Type:
+              schema:
+                type: string
+                example: text/plain; charset=utf-8
+          content:
+            text/plain:
+              schema:
+                type: string
+              example: 404 page not found
+        "500":
+          description: An internal server error occurred.
+          headers:
+            Content-Type:
+              schema:
+                type: string
+                example: application/json
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /oauth2/ciba:
+    post:
+      summary: Initiate CIBA backchannel authentication.
+      description: Use this API to initiate a Client-Initiated Backchannel
+        Authentication (CIBA) flow. The client submits a backchannel
+        authentication request and obtains an auth_req_id, which can later be
+        exchanged for an access token. This endpoint requires client
+        authentication.
+      x-publicAPI: "true"
+      x-category: OAuth Server
+      tags:
+        - OAuth2
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/CIBAAuthorizeRequest"
+        required: true
+      responses:
+        "200":
+          description: The backchannel authentication request was accepted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CIBAAuthorizeResponse"
+        "400":
+          description: The request was invalid.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Authentication failed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: An internal server error occurred.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /oauth2/ciba_status_update/{transactionID}:
+    post:
+      summary: Update CIBA backchannel authentication status.
+      description: Called by an external authenticator to update the user
+        authentication status of a specific CIBA transaction.
+      x-publicAPI: "true"
+      x-category: OAuth Server
+      tags:
+        - OAuth2
+      parameters:
+        - name: transactionID
+          in: path
+          required: true
+          description: The CIBA transaction ID.
+          schema:
+            type: string
+        - name: Authorization
+          in: header
+          required: true
+          description: Bearer token issued during the CIBA initiation.
+          schema:
+            type: string
+            example: Bearer <token>
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CIBAStatusUpdateRequest"
+      responses:
+        "204":
+          description: The status was updated successfully.
+        "400":
+          description: The request body was malformed.
+        "403":
+          description: The Bearer token does not match the transaction.
+        "404":
+          description: The transaction was not found or has expired.
+        "415":
+          description: Content-Type must be application/json.
+        "500":
+          description: An internal server error occurred.
+  /oauth2/token:
+    post:
+      summary: Acquire an access token.
+      description: Use this API to acquire OAuth tokens. This endpoint requires client
+        authentication.
+      x-publicAPI: "true"
+      x-category: OAuth Server
+      tags:
+        - OAuth2
+      parameters:
+        - description: The basic authorization header that contains a base64-encoded
+            client ID and the client secret. Use this header when client authentication
+            is 'client_secret_basic'.
+          required: false
+          name: Authorization
+          in: header
+          schema:
+            type: string
+        - description: The Demonstrating Proof of Possession (DPoP) JSON Web Token (JWT) header.
+            The OAuth server binds the key used to sign the DPoP JWT token with the issued tokens.
+          required: false
+          name: DPoP
+          in: header
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/TokenRequest"
+      responses:
+        "200":
+          description: The access token was returned.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
+        "400":
+          description: The request was invalid.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: The resource was not found.
+        "500":
+          description: An internal server error occurred.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /oauth2/introspect:
+    post:
+      summary: Introspect an OAuth token.
+      description: Use this API to introspect an OAuth token. This endpoint requires
+        client authentication.
+      x-publicAPI: "true"
+      x-category: OAuth Server
+      tags:
+        - OAuth2
+      parameters:
+        - description: The basic authorization header that contains a base64-encoded
+            client ID and the client secret. Use this header when client authentication
+            is 'client_secret_basic'.
+          required: false
+          name: Authorization
+          in: header
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/IntrospectRequest"
+      responses:
+        "200":
+          description: The introspection result was returned.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntrospectResponse"
+        "500":
+          description: An internal server error occurred.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /oauth2/revoke:
+    post:
+      summary: Revoke an OAuth token.
+      description: Use this API to revoke an OAuth token. This endpoint requires
+        client authentication. Revoking a refresh token will revoke the grant.
+      x-publicAPI: "true"
+      x-category: OAuth Server
+      tags:
+        - OAuth2
+      parameters:
+        - description: The basic authorization header that contains a base64-encoded
+            client ID and the client secret. Use this header when client authentication
+            is 'client_secret_basic'.
+          required: false
+          name: Authorization
+          in: header
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/RevokeRequest"
+      responses:
+        "200":
+          description: The token was revoked.
+        "500":
+          description: An internal server error occurred.
+          content:
+            "*/*":
+              schema:
+                $ref: "#/components/schemas/Error"
+  /oauth2/jwks:
+    get:
+      summary: Get the public JSON Web Key Set (JWKS) of the provider.
+      description: Use this API to retrieve the public JSON Web Key Set (JWKS) of the
+        provider.
+      x-publicAPI: "true"
+      x-category: OAuth Server
+      tags:
+        - OAuth2
+      responses:
+        "200":
+          description: The JSON Web Key Set was returned.
+          headers:
+            Content-Type:
+              schema:
+                type: string
+                example: application/json
+            X-Correlation-Id:
+              schema:
+                type: string
+                example: CORR_ID-c3d726fc-bc90-4b4b-ad19-a3f8a8c935df
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JwksResponse"
+        "500":
+          description: An internal server error occurred.
+          headers:
+            Content-Type:
+              schema:
+                type: string
+                example: application/json
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /oauth2/register:
+    post:
+      summary: Create a dynamic client.
+      description: Use this API to create a dynamic client.
+      x-publicAPI: "true"
+      x-category: OAuth Server
+      tags:
+        - OAuth2
+      parameters:
+        - description: Bearer access token.
+          required: false
+          name: Authorization
+          in: header
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DynamicClientPostRequest"
+        description: Dynamic client payload.
+        required: true
+      responses:
+        "201":
+          description: The dynamic client was created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DynamicClientResponse"
+        "400":
+          description: The request was invalid.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Access to the resource is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: An internal server error occurred.
+          content:
+            "*/*":
+              schema:
+                $ref: "#/components/schemas/Error"
+  /oauth2/register/{id}:
+    put:
+      summary: Update a dynamic client.
+      description: Use this API to update a dynamic client.
+      x-publicAPI: "true"
+      x-category: OAuth Server
+      tags:
+        - OAuth2
+      parameters:
+        - description: Dynamic client identifier.
+          required: true
+          name: id
+          in: path
+          schema:
+            type: string
+        - description: Bearer access token.
+          required: true
+          name: Authorization
+          in: header
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DynamicClientPutRequest"
+        description: Dynamic client payload.
+        required: true
+      responses:
+        "200":
+          description: The dynamic client was updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DynamicClientResponse"
+        "401":
+          description: Authentication failed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Access to the resource is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: An internal server error occurred.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    get:
+      summary: Read a dynamic client.
+      description: Use this API to read a dynamic client.
+      x-publicAPI: "true"
+      x-category: OAuth Server
+      tags:
+        - OAuth2
+      parameters:
+        - description: Dynamic client identifier.
+          required: true
+          name: id
+          in: path
+          schema:
+            type: string
+        - description: Bearer access token.
+          required: true
+          name: Authorization
+          in: header
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The dynamic client was returned.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DynamicClientResponse"
+        "401":
+          description: Authentication failed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Access to the resource is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: An internal server error occurred.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      summary: Delete a dynamic client.
+      description: Use this API to delete a dynamic client.
+      x-publicAPI: "true"
+      x-category: OAuth Server
+      tags:
+        - OAuth2
+      parameters:
+        - description: Dynamic client identifier.
+          required: true
+          name: id
+          in: path
+          schema:
+            type: string
+        - description: Bearer access token.
+          required: true
+          name: Authorization
+          in: header
+          schema:
+            type: string
+      responses:
+        "204":
+          description: The dynamic client was deleted.
+        "401":
+          description: Authentication failed.
+          content:
+            "*/*":
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Access to the resource is forbidden.
+          content:
+            "*/*":
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: An internal server error occurred.
+          content:
+            "*/*":
+              schema:
+                $ref: "#/components/schemas/Error"
+components:
+  securitySchemes:
+    BasicAuth:
+      type: http
+      scheme: basic
+  schemas:
+    MetadataResponse:
+      description: The metadata of the provider.
+      type: object
+      required:
+        - issuer
+      properties:
+        issuer:
+          type: string
+          description: The OAuth2 provider issuer identifier.
+          example: https://DefaultTenant/oauth2
+        backchannel_authentication_endpoint:
+          type: string
+          description: The URL of the OAuth2 provider backchannel authentication endpoint.
+          example: https://DefaultTenant/oauth2/ciba
+        token_endpoint:
+          type: string
+          description: The URL of the OAuth2 provider token endpoint.
+          example: https://DefaultTenant/oauth2/token
+        introspection_endpoint:
+          type: string
+          description: The URL of the OAuth2 provider introspection endpoint.
+          example: https://DefaultTenant/oauth2/introspect
+        revocation_endpoint:
+          type: string
+          description: The URL of the OAuth2 provider revocation endpoint.
+          example: https://DefaultTenant/oauth2/revoke
+        jwks_uri:
+          type: string
+          description: The URL of the OAuth2 provider JSON Web Key Set endpoint.
+          example: https://DefaultTenant/oauth2/jwks
+        registration_endpoint:
+          type: string
+          description: The URL of the OAuth2 provider dynamic client registration endpoint.
+          example: https://DefaultTenant/oauth2/register
+        grant_types_supported:
+          type: array
+          items:
+            type: string
+          description: The JSON array that contains a list of the grant_type values that
+            this OAuth2 provider supports.
+          example:
+            - client_credentials
+            - refresh_token
+            - urn:ietf:params:oauth:grant-type:jwt-bearer
+            - urn:ietf:params:oauth:grant-type:token-exchange
+            - urn:openid:params:grant-type:ciba
+        token_endpoint_auth_methods_supported:
+          type: array
+          items:
+            type: string
+          description: The JSON array that contains a list of client authentication
+            methods that the OAuth2 provider supports.
+          example:
+            - client_secret_basic
+            - client_secret_post
+            - private_key_jwt
+        token_endpoint_auth_signing_alg_values_supported:
+          type: array
+          items:
+            type: string
+          description: The JSON array that contains a list of the JSON Web Signature (JWS)
+            signing algorithms that the OAuth provider supports for client assertion.
+          example:
+            - RS256
+            - RS384
+            - RS512
+            - PS256
+            - PS384
+            - PS512
+            - ES256
+            - ES384
+            - ES512
+        id_token_signing_alg_values_supported:
+          type: array
+          items:
+            type: string
+          description: The JSON array that contains a list of the JSON Web Signature (JWS)
+            signing algorithms that the OAuth provider supports for signing JSON Web Token (JWT) access tokens.
+          example:
+            - RS256
+            - RS384
+            - RS512
+            - PS256
+            - PS384
+            - PS512
+            - ES256
+            - ES384
+            - ES512
+        subject_types_supported:
+          type: array
+          items:
+            type: string
+          description: The JSON array that contains a list of the Subject Identifier types
+            that this OAuth provider supports.
+          example:
+            - public
+        scopes_supported:
+          type: array
+          items:
+            type: string
+          description: The JSON array that contains a list of the scope values that this
+            OAuth provider supports.
+          example:
+            - profile
+            - email
+            - phone
+            - address
+        claims_supported:
+          type: array
+          items:
+            type: string
+          description: The JSON array that contains a list of the names of the claims that
+            the OAuth provider might be able to supply values for.
+          example:
+            - sub
+            - iss
+            - aud
+        dpop_signing_alg_values_supported:
+          type: array
+          items:
+            type: string
+          description: The JSON array that contains a list of the JSON Web Signature (JWS)
+            signing algorithms that the OAuth provider supports for
+            Demonstrating Proof of Possession (DPoP) JSON Web Tokens.
+          example:
+            - RS256
+            - RS384
+            - RS512
+            - PS256
+            - PS384
+            - PS512
+            - ES256
+            - ES384
+            - ES512
+    Audience:
+      type: object
+      properties:
+        audience:
+          description: The name of the target resource where the client intends to
+            use the acquired access token.
+          type: string
+    Permissions:
+      type: object
+      properties:
+        scope:
+          description: A space-delimited list of scopes that represent coarse-grained permissions.
+          type: string
+        authorization_details:
+          description: The JSON array of JSON objects that represent fine-grained permissions.
+          type: array
+          items:
+            type: object
+            required:
+              - type
+            properties:
+              type:
+                description: The authorization detail type.
+                type: string
+            additionalProperties: true
+    ClientAuthentication:
+      type: object
+      properties:
+        client_id:
+          description: The OAuth client ID. It is required when using 'client_secret_post'
+            client authentication.
+          type: string
+        client_secret:
+          description: The OAuth client secret of a confidential client. It is required
+            when using 'client_secret_post' client authentication.
+          type: string
+        client_assertion:
+          description: The JSON Web Token (JWT) assertion used to authenticate the client.
+            It is required when using private_key_jwt client authentication.
+          type: string
+        client_assertion_type:
+          description: The format of client assertion.
+          type: string
+          enum:
+            - urn:ietf:params:oauth:client-assertion-type:jwt-bearer
+    CIBAAuthorizeRequest:
+      allOf:
+        - type: object
+          properties:
+            login_hint:
+              type: string
+              description: A hint to identify the end-user (e.g. email address or username).
+            binding_message:
+              type: string
+              description: A human-readable message to be displayed on both the consumption
+                and authentication devices to interlock them.
+            requested_expiry:
+              type: integer
+              description: Requested expiry in seconds for the auth_req_id.
+        - $ref: "#/components/schemas/Audience"
+        - $ref: "#/components/schemas/Permissions"
+        - $ref: "#/components/schemas/ClientAuthentication"
+    CIBAAuthorizeResponse:
+      type: object
+      required:
+        - auth_req_id
+        - expires_in
+        - interval
+      properties:
+        auth_req_id:
+          type: string
+          description: Unique identifier for the authentication request, used to poll the
+            token endpoint.
+        expires_in:
+          type: integer
+          description: Number of seconds until the auth_req_id expires.
+        interval:
+          type: integer
+          description: Minimum polling interval in seconds.
+    CIBAStatusUpdateRequest:
+      type: object
+      required:
+        - Status
+      properties:
+        Status:
+          type: string
+          description: The outcome of the authentication. Use 'success' to approve the
+            request; any other value is treated as a failure.
+          enum:
+            - success
+            - failed
+        Metadata:
+          type: object
+          description: Additional information about the user authentication, such as the
+            authenticator's IP address and the time the user authentication occurred.
+          additionalProperties: true
+    TokenRequest:
+      oneOf:
+        - $ref: "#/components/schemas/CIBAGrantTypeRequest"
+        - $ref: "#/components/schemas/JWTBearerGrantTypeRequest"
+        - $ref: "#/components/schemas/TokenExchangeGrantTypeRequest"
+        - $ref: "#/components/schemas/ClientCredentialsGrantTypeRequest"
+        - $ref: "#/components/schemas/RefreshTokenGrantTypeRequest"
+    CIBAGrantTypeRequest:
+      allOf:
+        - type: object
+          required:
+            - grant_type
+            - auth_req_id
+          properties:
+            grant_type:
+              description: The grant type.
+              type: string
+              enum:
+                - urn:openid:params:grant-type:ciba
+            auth_req_id:
+              description: Unique identifier for the backchannel authentication request.
+                It is used to poll and is exchanged for an access token when out-of-band user
+                authentication is completed.
+              type: string
+        - $ref: "#/components/schemas/Permissions"
+        - $ref: "#/components/schemas/ClientAuthentication"
+    JWTBearerGrantTypeRequest:
+      allOf:
+        - type: object
+          required:
+            - grant_type
+            - assertion
+          properties:
+            grant_type:
+              description: The grant type.
+              type: string
+              enum:
+                - urn:ietf:params:oauth:grant-type:jwt-bearer
+            assertion:
+              description: The signed or encrypted JWT bearer assertion. It is only required
+                for "urn:ietf:params:oauth:grant-type:jwt-bearer" grant type.
+              type: string
+        - $ref: "#/components/schemas/Audience"
+        - $ref: "#/components/schemas/Permissions"
+        - $ref: "#/components/schemas/ClientAuthentication"
+    TokenExchangeGrantTypeRequest:
+      allOf:
+        - type: object
+          required:
+            - grant_type
+            - subject_token
+            - subject_token_type
+          properties:
+            grant_type:
+              description: The grant type.
+              type: string
+              enum:
+                - urn:ietf:params:oauth:grant-type:token-exchange
+            subject_token:
+              description: The token identifying the subject for a token exchange flow.
+              type: string
+            subject_token_type:
+              description: The token type of the subject_token.
+              type: string
+            actor_token:
+              description: The token identifying the acting party in a token exchange flow.
+              type: string
+            actor_token_type:
+              description: The token type of the actor_token.
+              type: string
+            requested_token_type:
+              description: The type of token that should be returned as part of the token
+                exchange flow.
+              type: string
+        - $ref: "#/components/schemas/Audience"
+        - $ref: "#/components/schemas/Permissions"
+        - $ref: "#/components/schemas/ClientAuthentication"
+    ClientCredentialsGrantTypeRequest:
+      allOf:
+        - type: object
+          required:
+            - grant_type
+          properties:
+            grant_type:
+              description: The grant type.
+              type: string
+              enum:
+                - client_credentials
+        - $ref: "#/components/schemas/Audience"
+        - $ref: "#/components/schemas/Permissions"
+        - $ref: "#/components/schemas/ClientAuthentication"
+    RefreshTokenGrantTypeRequest:
+      allOf:
+        - type: object
+          required:
+            - grant_type
+            - refresh_token
+          properties:
+            grant_type:
+              description: The grant type.
+              type: string
+              enum:
+                - refresh_token
+            refresh_token:
+              description: The refresh token. It is only required for "refresh_token" grant type.
+              type: string
+        - $ref: "#/components/schemas/Permissions"
+        - $ref: "#/components/schemas/ClientAuthentication"
+    IntrospectRequest:
+      allOf:
+        - type: object
+          required:
+            - token
+          properties:
+            token:
+              description: The token that is being introspected.
+              type: string
+            token_type_hint:
+              description: The token type. This attribute is an optional hint about the token
+                that is being introspected. Valid values are access_token or refresh_token.
+              type: string
+        - $ref: "#/components/schemas/ClientAuthentication"
+    RevokeRequest:
+      allOf:
+        - type: object
+          required:
+            - token
+          properties:
+            token:
+              description: The token that is being revoked.
+              type: string
+            token_type_hint:
+              description: The token type. This attribute is an optional hint about the token
+                that is being revoked. Valid values are access_token or refresh_token.
+              type: string
+        - $ref: "#/components/schemas/ClientAuthentication"
+    TokenResponse:
+      allOf:
+        - type: object
+          required:
+            - access_token
+            - expires_in
+            - grant_id
+            - token_type
+          properties:
+            access_token:
+              description: The access token that is issued by the authorization server.
+              type: string
+            grant_id:
+              description: The unique identifier of the authorization grant.
+              type: string
+            expires_in:
+              type: integer
+              description: The lifetime, in seconds, of the access token.
+              format: int32
+            token_type:
+              type: string
+              example: bearer
+              description: The type of the access token.
+            refresh_token:
+              type: string
+              description: The refresh token that is used to obtain new access tokens. It may
+                be generated as part of CIBA, token exchange, or JWT bearer flows if the
+                refresh_token grant type is enabled.
+        - $ref: "#/components/schemas/Permissions"
+    IntrospectResponse:
+      allOf:
+        - type: object
+          required:
+            - active
+          properties:
+            _ibm_entityId:
+              description: The entity identifier associated with the token.
+              type: string
+            _ibm_entityType:
+              description: The entity type associated with the token. An entity can be
+                a user or an agent.
+              type: string
+            active:
+              description: Indicates whether the presented
+                token is currently active.
+              type: boolean
+            aud:
+              description: The list of target resources where the acquired token
+                is intended to be used.
+              type: array
+              items:
+                type: string
+            client_id:
+              description: The OAuth client ID that initiated the request.
+              type: string
+            grant_id:
+              description: The unique identifier of the authorization grant.
+              type: string
+            iss:
+              description: The OAuth provider issuer.
+              type: string
+            exp:
+              description: The timestamp, in the POSIX time format, indicating when this token
+                will expire.
+              type: integer
+              format: int32
+            iat:
+              description: The timestamp, in the POSIX time format, that indicates when this
+                token was originally issued.
+              type: integer
+              format: int32
+            nbf:
+              description: The timestamp, in the POSIX time format, that indicates when
+                the token should be used.
+              type: integer
+              format: int32
+            sub:
+              description: The subject of the token. The subject can be an agent identifier,
+                client identifier or user identifier.
+              type: string
+            token_type:
+              description: The type of the token.
+              type: string
+              enum:
+                - bearer
+              example: bearer
+            token_use:
+              description: The type of the token.
+              type: string
+              enum:
+                - access_token
+                - refresh_token
+              example: access_token
+            txn:
+              description: A unique identifier that links multiple OAuth requests as one transaction.
+              type: string
+        - $ref: "#/components/schemas/Permissions"
+    JwksResponse:
+      required:
+        - keys
+      type: object
+      properties:
+        keys:
+          type: array
+          description: A list of keys.
+          items:
+            type: object
+            properties:
+              kid:
+                type: string
+                description: The key identifier value.
+              kty:
+                type: string
+                description: The key type (RSA, EC, and so on).
+              use:
+                type: string
+                description: The public key usage (for signing, encryption, and so on).
+              x5c:
+                type: array
+                description: The X.509 certificate chain value.
+                items:
+                  type: string
+              x5t:
+                type: string
+                description: The X.509 certificate thumbprint.
+              n:
+                type: string
+                description: The RSA n value.
+              e:
+                type: string
+                description: The RSA e value.
+              x:
+                type: string
+                description: The EC x value.
+              y:
+                type: string
+                description: The EC y value.
+              crv:
+                type: string
+                description: The cryptographic curve used with the key.
+    DynamicClientPostRequest:
+      allOf:
+        - type: object
+          properties:
+            client_id:
+              type: string
+              description: Client ID. Automatically generated if not provided.
+            client_secret:
+              type: string
+              description: Client secret. Automatically generated if not provided.
+        - $ref: "#/components/schemas/ClientMetadata"
+    DynamicClientPutRequest:
+      allOf:
+        - type: object
+          required:
+            - client_id
+          properties:
+            client_id:
+              type: string
+              description: Client ID. Must match the currently issued client identifier.
+            client_secret:
+              type: string
+              description: Client secret. If specified, must match the currently issued client
+                secret for this client.
+        - $ref: "#/components/schemas/ClientMetadata"
+    DynamicClientResponse:
+      allOf:
+        - type: object
+          properties:
+            client_id:
+              description: Client identifier.
+              type: string
+            client_id_issued_at:
+              description: Time at which the client identifier was assigned (Unix timestamp).
+              type: integer
+              format: int64
+            client_secret:
+              description: Client secret.
+              type: string
+            client_secret_expires_at:
+              description: Time at which the client secret expires.
+              type: string
+            registration_access_token:
+              type: string
+              description: Access token that is used to perform subsequent management
+                operations at the client configuration endpoint.
+            registration_client_uri:
+              type: string
+              description: URL of the client configuration endpoint for this client.
+        - $ref: "#/components/schemas/ClientMetadata"
+    DynamicClientExtension:
+      type: object
+      description: Extension properties for non-standard client metadata.
+      properties:
+        jwt_bearer_assertion_token_type:
+          description: Token type for JWT bearer assertions.
+          type: string
+        restrict_authorization_details_types:
+          description: Flag to restrict authorization detail types.
+          type: boolean
+        ignore_unknown_authorization_details_types:
+          description: Flag to ignore unknown authorization detail types.
+          type: boolean
+        subject_token_types:
+          description: Supported subject token types for token exchange.
+          type: array
+          items:
+            type: string
+        actor_token_types:
+          description: Supported actor token types for token exchange.
+          type: array
+          items:
+            type: string
+        requested_token_types:
+          description: Supported requested token types for token exchange.
+          type: array
+          items:
+            type: string
+        actor_token_required:
+          description: Whether an actor token is required for token exchange.
+          type: boolean
+        token_exchange_client_groups:
+          description: Client groups for token exchange.
+          type: array
+          items:
+            type: string
+        actor_criteria_rule:
+          description: Rule for actor criteria validation.
+          type: string
+        skip_default_may_act_validation:
+          description: Skip default may_act validation.
+          type: boolean
+        transaction_context_mapping:
+          description: Mapping rule for transaction context.
+          type: string
+        transaction_propagation_mode:
+          description: Option to control transaction token propagation behavior in the
+            token exchange flow. When it is not set or set to 'default', the
+            'txn' value is taken from the subject token or the actor token, or is
+            newly generated, in that order.
+          type: string
+          enum:
+            - default
+            - inherit_subject
+            - generate_new
+        audiences:
+          description: Allowlist of audiences that can be associated with tokens.
+            The requested audiences will be checked against this list and only those
+            that match will be associated with the tokens.
+          type: array
+          items:
+            type: string
+        entity_id:
+          description: ID of the entity that owns the client.
+          type: string
+        entity_type:
+          description: Type of the entity that owns the client. The only allowed value is
+            'agent'.
+          type: string
+        backchannel_user_auth_channels:
+          description: Server connection names, in priority order, used to authenticate
+            the user. Required when backchannel_mode is 'server_connection'.
+          type: array
+          items:
+            type: string
+        backchannel_actor_delegation_enabled:
+          description: Flag to indicate whether actor delegation is enabled for backchannel
+            (CIBA) authentication.
+          type: boolean
+        backchannel_mode:
+          description: How the user is notified and the authentication status is checked
+            for CIBA. 'mapping_rule' uses notify_user_rule_id (required) and check_status_rule_id.
+            'server_connection' uses backchannel_user_auth_channels (required). Overrides
+            the provider token setting of the same name.
+          type: string
+          enum:
+          - mapping_rule
+          - server_connection
+        notify_user_rule_id:
+          description: JavaScript mapping rule ID invoked to notify the user during
+            CIBA backchannel authentication. When set and backchannel_user_auth_channels
+            is empty, the JS rule is used instead of server-connection-based channels.
+          type: string
+        check_status_rule_id:
+          description: JavaScript mapping rule ID invoked to check the CIBA authentication
+            status. When set and the check-status endpoint does not start with 'srvconn::',
+            the JS rule is used to determine whether the user has approved or denied
+            the request.
+          type: string
+        token_access_policy_id:
+          description: ID of the access policy evaluated at the token endpoint. Overrides
+            the provider token setting of the same name.
+          type: string
+        backchannel_access_policy_id:
+          description: ID of the access policy evaluated at the backchannel (CIBA)
+            authentication endpoint. Overrides the provider token setting of the same
+            name.
+          type: string
+        enrich_request_rule_id:
+          description: Request enrichment JavaScript reference. Overrides the provider
+            token setting of the same name.
+          type: string
+        restrict_scopes:
+          description: Flag to indicate whether requested scopes must be restricted.
+          type: boolean
+        scope_approval_mode:
+          description: Mapping of scope to approval mode. Overrides the provider token
+            setting.
+          type: object
+          additionalProperties:
+            type: string
+        authorization_details_type_approval_mode:
+          description: Mapping of authorization detail type to approval mode. Overrides
+            the provider token setting.
+          type: object
+          additionalProperties:
+            type: string
+    ClientMetadata:
+      required:
+      - redirect_uris
+      type: object
+      properties:
+        access_policy:
+          description: Access Policy ID.
+          type: string
+        authorization_details_types:
+          description: List of allowed authorization detail types.
+          type: array
+          items:
+            type: string
+        backchannel_authentication_request_signing_alg:
+          description: JWS 'alg' algorithm that MUST be used for signing backchannel
+            authentication request objects.
+          type: string
+        backchannel_client_notification_endpoint:
+          description: Client notification endpoint URL for CIBA ping mode.
+          type: string
+        backchannel_token_delivery_mode:
+          description: Token delivery mode for CIBA. Allowed values are 'poll' or 'ping'.
+          type: string
+        client_name:
+          description: Client name.
+          type: string
+        grant_types:
+          description: Array of grant types that the client may use. The allowed grant
+            types are 'urn:openid:params:grant-type:ciba', 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+            'urn:ietf:params:oauth:grant-type:token-exchange', 'client_credentials', and 'refresh_token'.
+          type: array
+          items:
+            type: string
+        id_token_signed_response_alg:
+          description: Token signing algorithm required for signing JSON Web Token (JWT) access tokens
+            issued for this client.
+          type: string
+        jwks:
+          type: object
+          description: Client's JSON Web Key Set document representing the client's public
+            keys.
+        jwks_uri:
+          type: string
+          description: URL referencing the client's JSON Web Key Set document representing
+            the client's public keys.
+        extension:
+          $ref: "#/components/schemas/DynamicClientExtension"
+        request_object_check_expiry:
+          type: boolean
+          description: Flag to indicate whether expiry claims should be set in the request
+            object.
+        request_object_encryption_alg:
+          type: string
+          description: JWE 'alg' algorithm the RP is declaring that it can use for
+            encrypting Request Objects sent to the OP.
+        request_object_encryption_enc:
+          type: string
+          description: JWE 'enc' algorithm the RP is declaring that it can use for
+            encrypting Request Objects sent to the OP.
+        request_object_lifetime:
+          type: integer
+          description: The lifetime of the request object.
+        request_object_parameters_only:
+          type: boolean
+          description: Flag to suggest whether all the request parameters should only be
+            in the request object.
+        request_object_signing_alg:
+          type: string
+          description: JWS 'alg' algorithm that MUST be used for signing Request Objects
+            sent to the OP.
+        scope:
+          description: A space-delimited string of allowed scopes.
+          type: string
+        software_id:
+          type: string
+          description: A unique identifier string that identifies the client software
+            to be digitally registered.
+        software_statement:
+          type: string
+          description: A signed JWT that asserts metadata values about the client
+            software as a bundle.
+        token_endpoint_auth_method:
+          type: string
+          description: The client authentication method for the token endpoint.
+          enum:
+          - default
+          - client_secret_basic
+          - client_secret_post
+          - private_key_jwt
+        token_endpoint_auth_signing_alg:
+          type: string
+          description: JWS 'alg' algorithm that must be used for signing the JWT used
+            to authenticate the client at the Token Endpoint for the 'private_key_jwt'
+            authentication method.
+        token_endpoint_auth_single_use_jti:
+          type: boolean
+          description: Flag to indicate whether the JTI for token endpoint is single-use
+            only.
+    Error:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string
+          description: The OAuth error.
+        error_description:
+          type: string
+          description: The OAuth error description.

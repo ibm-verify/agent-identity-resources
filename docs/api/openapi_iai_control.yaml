@@ -3349,12 +3349,6 @@ components:
           description: Allowed audience values for tokens issued to this client.
           items:
             type: string
-        scopes:
-          type: array
-          description: Allowed scopes as an explicit array (complement to the scope
-            string).
-          items:
-            type: string
         response_modes:
           type: array
           description: OAuth 2.0 response modes the client may use.
