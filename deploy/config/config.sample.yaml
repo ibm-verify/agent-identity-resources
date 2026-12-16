@@ -45,6 +45,17 @@ database:
     max_pool_size: 20
     connect_timeout: 10s
 
+# Telemetry (optional). Exports traces and metrics to OpenTelemetry (OTLP) or Prometheus.
 telemetry:
   enabled: false
-  providers: noop            # otlp, prometheus, noop (comma-separated)
+  providers: noop            # otlp, prometheus, or "otlp,prometheus"
+  # export_interval: 10s
+  # service_name: agent-identity-server
+  # otlp:
+  #   endpoint: "$OTLP_ENDPOINT"
+  #   protocol: grpc
+  #   insecure: true
+  # prometheus:
+  #   enabled: false
+  #   port: 9090
+  #   path: /metrics
